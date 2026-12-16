@@ -2,7 +2,7 @@
 
 Ubuntu VPS host toolkit. Apps live under `/srv` (or `$HOME`), not in this repo.
 
-Config: **`/srv/helper/config.json`**. Edit → run `helper -setup` again.
+Config: **`/srv/helper/config.json`**. Edit → run `helper setup` again.
 
 ## setup
 
@@ -72,7 +72,7 @@ sudo mkdir -p /srv/helper /srv/apps /srv/services
 sudo chown -R "$USER:$USER" /srv/helper /srv/apps /srv/services
 
 curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh \
-  | HELPER_REF=master HELPER_DIR=/srv/helper bash -s -- -path
+  | HELPER_REF=master HELPER_DIR=/srv/helper bash -s -- path
 ```
 
 New SSH session (or `source ~/.bashrc`) → use `helper`.
@@ -100,15 +100,15 @@ sudo ufw --force enable
 Keep a second SSH session open:
 
 ```bash
-helper -ssh
+helper ssh
 sudo sshd -t && sudo systemctl reload ssh
 ```
 
 ### 6. Packages
 
 ```bash
-helper -setup
-helper -status
+helper setup
+helper status
 ```
 
 ---
@@ -120,44 +120,46 @@ helper self-update
 ```
 
 Pulls latest from GitHub into the install dir, keeps `config.json`, refreshes PATH wrapper.  
-Push to GitHub first. Run `helper -setup` / `helper -cron` only if modules or schedule wiring changed.
+Push to GitHub first. Run `helper setup` / `helper cron` only if modules or schedule wiring changed.
 
 Branch/repo override: `HELPER_REF=master HELPER_GITHUB=crsdme/ubuntu.helper helper self-update`
 
 ---
 
-## flags
+## commands
 
-| flag | purpose |
-|------|---------|
-| `-setup` | modules from `config.json` |
-| `-ssh` | key-only SSH |
-| `-git` | install git |
-| `-docker` | Docker + compose |
-| `-update` | apt upgrade now |
-| `-autoupdate` | security auto-updates |
-| `-fail2ban` | SSH brute-force ban |
-| `-health` | disk/RAM/docker every 15m |
-| `-swap` / `-swap=4` | `/swapfile` |
-| `-cron` | scheduler (`cron_dir` + jobs) |
-| `run NAME` | run script from `scripts_dir` |
-| `run` | list scripts |
+Everyday (words):
+
+| command | purpose |
+|---------|---------|
+| `setup` | modules from `config.json` |
+| `status` | installed state |
+| `path` | `helper` on PATH |
+| `scripts` | create `scripts_dir` + sample `test.sh` |
+| `cron` | scripts + scheduler (`cron_dir` / timer) |
+| `run [NAME]` | list or run script |
 | `self-update` | pull latest Helper from GitHub |
-| `-path` | `helper` on PATH |
-| `-status` | installed state |
-| `-h` | help |
+| `help` | usage |
+
+Modules (combinable: `helper git docker`):
+
+| module | purpose |
+|--------|---------|
+| `ssh` | key-only SSH |
+| `git` / `docker` / `compose` | tools |
+| `update` / `autoupdate` | apt |
+| `fail2ban` / `health` / `swap` / `swap=4` | host |
 
 ### scripts vs cron
 
-- **`scripts_dir`** — your scripts (`helper run`). Default `/srv/services/scripts`.
-- **`cron_dir`** — only schedule + logs. Optional; jobs call names from `scripts_dir`.
-
 ```bash
-nano /srv/services/scripts/cache.sh
-chmod +x /srv/services/scripts/cache.sh
-helper run cache
-# optional schedule — /srv/services/cron/jobs:
-# 0 */6 * * * cache.sh
+helper scripts           # only scripts_dir + test.sh
+helper run test
+
+helper cron              # scripts + cron_dir + timer
+# edit /srv/services/cron/jobs — names from scripts_dir
 ```
+
+Your scripts/jobs are never overwritten; `tick.sh` refreshes on `helper cron`.
 
 More samples: `examples/`.

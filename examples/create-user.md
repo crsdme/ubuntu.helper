@@ -47,9 +47,9 @@ Host ruins.ssh
 
 ```bash
 cd ~
-curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | HELPER_REF=master bash -s -- -path
+curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | HELPER_REF=master bash -s -- path
 source ~/.bashrc
-cd ~/helper && ./helper -setup
+cd ~/helper && ./helper setup
 ```
 
 Пути: `/home/user/helper`, `/home/user/apps`, `/home/user/services`.

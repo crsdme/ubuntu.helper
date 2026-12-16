@@ -41,7 +41,7 @@ docker exec -u root -it jenkins bash -c 'apt-get update && apt-get install -y op
 ## Безопасность
 
 - Ключ только на этого юзера, без sudo в pipeline.
-- Пользователь `ubuntu` уже в группе `docker` (после `helper -docker` + re-login).
+- Пользователь `ubuntu` уже в группе `docker` (после `helper docker` + re-login).
 - Sock в Jenkins **не** монтируй.
 
 ## Если SSH к host.docker.internal не коннектится

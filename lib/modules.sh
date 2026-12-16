@@ -12,6 +12,7 @@ declare -A MODULE_DIR=(
   [docker]="modules/20-docker"
   [compose]="modules/21-compose"
   [health]="modules/30-health"
+  [scripts]="modules/34-scripts"
   [cron]="modules/35-cron"
 )
 
@@ -26,19 +27,21 @@ declare -A MODULE_KEY=(
   [docker]="MODULE_DOCKER"
   [compose]="MODULE_COMPOSE_PLUGIN"
   [health]="MODULE_HEALTH"
+  [scripts]="MODULE_SCRIPTS"
   [cron]="MODULE_CRON"
 )
 
 declare -A MODULE_NEEDS=(
   [compose]="docker"
   [cron]=""
+  [scripts]=""
   [health]=""
 )
 
 # swap сразу после base — до apt/docker, чтобы маленький VPS не умирал без памяти
 MODULE_ORDER=(
   base swap update git ssh fail2ban
-  docker compose health cron autoupdate
+  docker compose health scripts cron autoupdate
 )
 
 run_module() {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Create swapfile (if none) + light sysctl / nofile limits.
-# SWAP_SIZE_GB from env (default: 2, or helper -swap=4).
+# SWAP_SIZE_GB from env (default: 2, or helper swap=4).
 set -euo pipefail
 # shellcheck source=../../lib/common.sh
 source "$(cd "$(dirname "$0")/../.." && pwd)/lib/common.sh"

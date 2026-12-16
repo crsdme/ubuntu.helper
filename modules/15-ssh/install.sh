@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Key-only SSH. Call via: helper -ssh  (after pubkey works)
+# Key-only SSH. Call via: helper ssh  (after pubkey works)
 set -euo pipefail
 # shellcheck source=../../lib/common.sh
 source "$(cd "$(dirname "$0")/../.." && pwd)/lib/common.sh"

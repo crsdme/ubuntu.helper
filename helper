@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Helper — Ubuntu VPS host bootstrap
 #
-#   ./helper -setup
-#   helper -ssh          # after key login works
-#   helper -status
+#   helper setup
+#   helper ssh                 # after key login works
+#   helper status
+#   helper run test
 #
 set -euo pipefail
 # Resolve symlink so `helper` on PATH still finds lib/ next to the real script
@@ -19,26 +20,31 @@ source "$ROOT/lib/modules.sh"
 
 usage() {
   cat <<'EOF'
-Helper — Ubuntu VPS host bootstrap
+Helper — Ubuntu VPS host toolkit
 
-  -setup              modules from config.json → setup[]
-  -ssh                key-only SSH (after pubkey works)
-  -git -docker        install tools
-  -compose / -no-compose
-  -update             apt upgrade now
-  -autoupdate         security auto-updates
-  -fail2ban           ban SSH brute-force
-  -health             disk/RAM/docker → status.txt every 15m
-  -swap / -swap=4     /swapfile (default 2G)
-  -cron               install scheduler (jobs in cron_dir)
-  run NAME [args]     run script from scripts_dir
-  run                 list scripts
+Commands (everyday):
+  setup               modules from config.json → setup[]
+  status              installed state
+  path                put helper on PATH
+  scripts             create scripts_dir + sample test.sh
+  cron                scripts + cron_dir + timer (refresh tick)
+  run [NAME] [args]   list or run script from scripts_dir
   self-update         pull latest Helper from GitHub (keeps config.json)
-  -path / -link       helper on PATH
-  -status -h
+  help
 
-scripts_dir = your scripts (helper run). cron_dir = optional schedule for those names.
-Edit config.json (see examples/). UFW: examples/ufw.md
+Modules (combinable: helper git docker):
+  ssh                 key-only SSH (after pubkey works)
+  git  docker  compose
+  update  autoupdate  fail2ban  health
+  swap / swap=4
+
+Examples:
+  helper setup && helper ssh && helper status
+  helper scripts && helper run test
+  helper cron
+  helper self-update
+
+scripts/jobs you own are never overwritten. See examples/ and config.json.
 EOF
 }
 
@@ -61,7 +67,7 @@ cmd_run() {
   local dir="${SCRIPTS_DIR}"
   mkdir -p "$dir"
 
-  if [[ $# -eq 0 || "${1:-}" == "-l" || "${1:-}" == "--list" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  if [[ $# -eq 0 || "${1:-}" == "list" || "${1:-}" == "help" ]]; then
     log "scripts_dir: $dir"
     local f base
     local any=0
@@ -78,8 +84,8 @@ cmd_run() {
     done
     shopt -u nullglob
     if [[ "$any" -eq 0 ]]; then
-      warn "empty — put scripts in $dir then: helper run NAME"
-      warn "optional schedule: $CRON_DIR/jobs"
+      warn "empty — helper scripts   then: helper run NAME"
+      warn "optional schedule: helper cron → $CRON_DIR/jobs"
     fi
     return 0
   fi
@@ -101,8 +107,7 @@ cmd_self_update() {
   local url="https://raw.githubusercontent.com/${gh}/${ref}/install.sh"
   command -v curl >/dev/null 2>&1 || die "need curl"
   log "self-update $gh @$ref → $ROOT (keeps config.json)"
-  # Fresh install.sh from GitHub so a broken local tree can still recover
-  curl -fsSL "$url" | HELPER_UPDATE=1 HELPER_DIR="$ROOT" HELPER_REF="$ref" HELPER_GITHUB="$gh" bash -s -- -path
+  curl -fsSL "$url" | HELPER_UPDATE=1 HELPER_DIR="$ROOT" HELPER_REF="$ref" HELPER_GITHUB="$gh" bash -s -- path
 }
 
 SELECTED=()
@@ -127,7 +132,6 @@ install_path_link() {
   chmod +x "$target" 2>/dev/null || true
   # rm first: `cat > symlink` follows the link and can overwrite ROOT/helper
   rm -f "$link"
-  # Wrapper (not symlink): works if /srv is noexec or helper lacks +x
   cat >"$link" <<EOF
 #!/usr/bin/env bash
 exec bash $(printf '%q' "$target") "\$@"
@@ -141,7 +145,7 @@ EOF
       ok "appended PATH to ~/.bashrc"
     fi
   fi
-  log "run: helper --help"
+  log "run: helper help"
 }
 
 expand_setup() {
@@ -162,21 +166,32 @@ expand_setup() {
       fail2ban) add fail2ban ;;
       swap) add swap ;;
       health|healthcheck) add health ;;
-      cron) add cron ;;
-      ssh) warn "ssh not in -setup (run helper -ssh after key login)" ;;
+      scripts) add scripts ;;
+      cron) add scripts; add cron ;;
+      ssh) warn "ssh not in setup (run: helper ssh after key login)" ;;
       *) die "unknown setup module in config.json: $tok" ;;
     esac
   done
 }
 
-# subcommands before flag parse
-case "${1:-}" in
-  run|-run|--run)
+# --- parse ---
+if [[ $# -eq 0 ]]; then
+  usage
+  exit 0
+fi
+
+# Verbs that take the rest of argv (must be first token)
+case "$1" in
+  help)
+    usage
+    exit 0
+    ;;
+  run)
     shift
     cmd_run "$@"
     exit $?
     ;;
-  self-update|-self-update|--self-update|update-self|-update-self)
+  self-update)
     shift
     cmd_self_update "$@"
     exit $?
@@ -185,31 +200,28 @@ esac
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -h|--help) usage; exit 0 ;;
-    -setup|--setup) DO_SETUP=1 ;;
-    -ssh|--ssh) add ssh ;;
-    -link|--link|-path|--path|-install-path|--install-path) DO_LINK=1 ;;
-    -status|--status) DO_STATUS=1 ;;
-    -git|--git) add git ;;
-    -docker|--docker) add docker; DOCKER_SELECTED=1 ;;
-    -compose|--compose) add compose ;;
-    -no-compose|--no-compose) NO_COMPOSE=1 ;;
-    -update|--update) add update ;;
-    -autoupdate|--autoupdate|-sec-updates|--sec-updates) add autoupdate ;;
-    -fail2ban|--fail2ban) add fail2ban ;;
-    -health|--health|-healthcheck|--healthcheck) add health ;;
-    -cron|--cron) add cron ;;
-    -swap|--swap) add swap ;;
-    -swap=*)
-      export SWAP_SIZE_GB="${1#*=}"
-      add swap
-      ;;
-    --swap=*)
+    help) usage; exit 0 ;;
+    setup) DO_SETUP=1 ;;
+    status) DO_STATUS=1 ;;
+    path|link) DO_LINK=1 ;;
+    scripts) add scripts ;;
+    cron) add scripts; add cron ;;
+    ssh) add ssh ;;
+    git) add git ;;
+    docker) add docker; DOCKER_SELECTED=1 ;;
+    compose) add compose ;;
+    no-compose) NO_COMPOSE=1 ;;
+    update) add update ;;
+    autoupdate|sec-updates) add autoupdate ;;
+    fail2ban) add fail2ban ;;
+    health|healthcheck) add health ;;
+    swap) add swap ;;
+    swap=*)
       export SWAP_SIZE_GB="${1#*=}"
       add swap
       ;;
     *)
-      die "Unknown flag: $1 (try helper --help)"
+      die "unknown: $1  (helper help)"
       ;;
   esac
   shift
@@ -236,8 +248,9 @@ if [[ "$DO_STATUS" -eq 1 ]]; then
   exec "$ROOT/bin/status"
 fi
 
-if [[ ${#SELECTED[@]} -eq 0 ]]; then
-  warn "nothing selected — try: helper -setup"
+if [[ ${#SELECTED[@]} -eq 0 && "$DO_SETUP" -eq 0 ]]; then
+  warn "nothing selected — try: helper setup | helper help"
+  exit 0
 fi
 
 if [[ "$DOCKER_SELECTED" -eq 1 && "$NO_COMPOSE" -eq 0 ]]; then

@@ -47,6 +47,7 @@ chmod_tree() {
   chmod +x "$root"/modules/*/install.sh 2>/dev/null || true
   chmod +x "$root"/examples/cron/tick.sh 2>/dev/null || true
   chmod +x "$root"/examples/scripts/* 2>/dev/null || true
+  chmod +x "$root"/modules/34-scripts/install.sh 2>/dev/null || true
   chmod +x "$root"/pipelines/health/*.sh 2>/dev/null || true
 }
 
@@ -120,10 +121,10 @@ No local helper tree and no download URL.
   HELPER_DIR=~/helper
 
 Example:
-  curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | bash -s -- -path
+  curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | bash -s -- path
 
 Update existing install:
-  HELPER_UPDATE=1 HELPER_REF=master HELPER_DIR=/srv/helper bash /srv/helper/install.sh -path
+  HELPER_UPDATE=1 HELPER_REF=master HELPER_DIR=/srv/helper bash /srv/helper/install.sh path
 EOF
     exit 1
   fi
@@ -136,8 +137,8 @@ chmod_tree "$ROOT"
 ok "ready at $ROOT"
 
 if [[ $# -eq 0 ]]; then
-  set -- -path
-  warn "no flags — running: helper -path"
+  set -- path
+  warn "no args — running: helper path"
 fi
 
 log "helper $*"

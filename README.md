@@ -113,6 +113,25 @@ helper -status
 
 ---
 
+## update
+
+On VPS (keeps your `config.json`):
+
+```bash
+HELPER_REF=master HELPER_DIR=/srv/helper bash /srv/helper/install.sh -path
+```
+
+Or fresh download:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh \
+  | HELPER_REF=master HELPER_DIR=/srv/helper bash -s -- -path
+```
+
+Push to GitHub first. Then `helper -setup` only if you changed modules/config.
+
+---
+
 ## flags
 
 | flag | purpose |

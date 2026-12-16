@@ -6,7 +6,12 @@
 #   helper -status
 #
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+# Resolve symlink so `helper` on PATH still finds lib/ next to the real script
+_SELF="${BASH_SOURCE[0]}"
+if command -v readlink >/dev/null 2>&1; then
+  _SELF="$(readlink -f "$_SELF" 2>/dev/null || readlink "$_SELF" 2>/dev/null || echo "$_SELF")"
+fi
+ROOT="$(cd "$(dirname "$_SELF")" && pwd)"
 # shellcheck source=lib/common.sh
 source "$ROOT/lib/common.sh"
 # shellcheck source=lib/modules.sh

@@ -1,0 +1,61 @@
+// Рекомендуемый способ БЕЗ docker.sock:
+// Jenkins по SSH заходит на хост и там делает git + docker compose.
+//
+// Нужно в Jenkins:
+//   1) плагины: SSH Agent, SSH Pipeline Steps (или sshagent)
+//   2) Credentials → SSH Username with private key → id: vps-deploy
+//   3) на хосте: pubkey в ~/.ssh/authorized_keys у ubuntu
+//
+// Хост из контейнера: host.docker.internal (см. extra_hosts в compose)
+
+pipeline {
+  agent any
+
+  environment {
+    DEPLOY_HOST = 'ubuntu@host.docker.internal'
+    APP_DIR     = '~/apps/myapp'
+  }
+
+  stages {
+    stage('Pull') {
+      steps {
+        sshagent(credentials: ['vps-deploy']) {
+          sh """
+            ssh -o StrictHostKeyChecking=accept-new ${DEPLOY_HOST} \
+              'cd ${APP_DIR} && git pull'
+          """
+        }
+      }
+    }
+    stage('Stop') {
+      steps {
+        sshagent(credentials: ['vps-deploy']) {
+          sh """
+            ssh -o StrictHostKeyChecking=accept-new ${DEPLOY_HOST} \
+              'cd ${APP_DIR} && docker compose stop || true'
+          """
+        }
+      }
+    }
+    stage('Build') {
+      steps {
+        sshagent(credentials: ['vps-deploy']) {
+          sh """
+            ssh -o StrictHostKeyChecking=accept-new ${DEPLOY_HOST} \
+              'cd ${APP_DIR} && BUILDKIT_MAX_PARALLELISM=1 docker compose build'
+          """
+        }
+      }
+    }
+    stage('Up') {
+      steps {
+        sshagent(credentials: ['vps-deploy']) {
+          sh """
+            ssh -o StrictHostKeyChecking=accept-new ${DEPLOY_HOST} \
+              'cd ${APP_DIR} && docker compose up -d --no-build'
+          """
+        }
+      }
+    }
+  }
+}

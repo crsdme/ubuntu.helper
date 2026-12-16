@@ -1,7 +1,11 @@
-# Пример платформы в ~/services (скопируй и подставь свои домены / email).
-# Сеть один раз:  docker network create shared_network
+# Платформа → обычно ~/services
+#   docker network create shared_network
+#   cp .env.example .env && chmod 600 .env
+#   docker compose up -d
 #
-# Перед стартом: cp .env.example .env  (или задай переменные ниже)
+# Traefik dashboard (не в интернет):
+#   на пк:  ssh -L 8080:127.0.0.1:8080 vps-prod
+#   браузер: http://127.0.0.1:8080/dashboard/
 
 services:
   traefik:
@@ -11,13 +15,18 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "127.0.0.1:8080:8080" # dashboard только localhost → SSH -L
     command:
       - "--log.level=INFO"
       - "--api.dashboard=true"
+      - "--api.insecure=true"
+      - "--ping=true"
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entrypoints.web.address=:80"
       - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
       - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
       - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
       - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:-you@example.com}"
@@ -25,6 +34,14 @@ services:
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
       - "./letsencrypt:/letsencrypt"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 256m
+    cpus: 0.50
     networks:
       - shared_network
 
@@ -38,9 +55,37 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-app}
     volumes:
       - ./postgres/data:/var/lib/postgresql/data
-    # только localhost — не в интернет
     ports:
       - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 512m
+    cpus: 1.0
+    networks:
+      - shared_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-change-me}
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-change-me}"]
+    volumes:
+      - ./redis/data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 256m
+    cpus: 0.50
     networks:
       - shared_network
 
@@ -48,12 +93,21 @@ services:
     image: mongo:7
     container_name: mongo
     restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-app}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-change-me}
     volumes:
-      - ./mongo/mongod.conf:/etc/mongod.conf:ro
-      - ./mongo/mongo-keyfile:/etc/mongo-keyfile:ro
       - ./mongo/data:/data/db
     ports:
       - "127.0.0.1:27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: 512m
+    cpus: 1.0
     networks:
       - shared_network
 
@@ -65,6 +119,14 @@ services:
       - "3001"
     volumes:
       - ./uptime-kuma/data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    mem_limit: 512m
+    cpus: 0.50
     networks:
       - shared_network
     labels:
@@ -78,14 +140,23 @@ services:
     image: jenkins/jenkins:lts-jdk17
     container_name: jenkins
     restart: unless-stopped
-    user: root
+    # без docker.sock — деплой по SSH на хост (см. examples/jenkins.md)
     expose:
       - "8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      JAVA_OPTS: ${JENKINS_JAVA_OPTS:--Xmx1g}
     volumes:
       - ./jenkins/home:/var/jenkins_home
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ${HOME}/apps:${HOME}/apps
-      - /usr/bin/docker:/usr/bin/docker
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    mem_limit: 1536m
+    cpus: 1.5
     networks:
       - shared_network
     labels:

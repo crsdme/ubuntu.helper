@@ -90,11 +90,20 @@ download_and_extract() {
 ROOT=""
 url="$(resolve_url)"
 
+# After overwriting INSTALL_DIR, re-exec so bash does not keep reading a replaced script
+# (that produces nonsense like: d_tree: command not found).
+reexec_installed() {
+  log "re-exec $INSTALL_DIR/install.sh $*"
+  exec env HELPER_UPDATE=0 HELPER_DIR="$INSTALL_DIR" HELPER_REF="$HELPER_REF" \
+    HELPER_GITHUB="$HELPER_GITHUB" HELPER_URL="$HELPER_URL" \
+    bash "$INSTALL_DIR/install.sh" "$@"
+}
+
 if [[ "$HELPER_UPDATE" == "1" || "$HELPER_UPDATE" == "true" || "$HELPER_UPDATE" == "yes" ]]; then
   [[ -n "$url" ]] || die "HELPER_UPDATE=1 needs HELPER_GITHUB or HELPER_URL"
   log "HELPER_UPDATE=1 — refresh from remote"
   download_and_extract "$url"
-  ROOT="$INSTALL_DIR"
+  reexec_installed "$@"
 elif [[ -n "$self_dir" ]] && find_helper "$self_dir"; then
   ROOT="$self_dir"
   log "using local tree: $ROOT (set HELPER_UPDATE=1 to pull from GitHub)"
@@ -119,7 +128,8 @@ EOF
     exit 1
   fi
   download_and_extract "$url"
-  ROOT="$INSTALL_DIR"
+  # Piped first install also re-execs from disk (clean PATH step)
+  reexec_installed "$@"
 fi
 
 chmod_tree "$ROOT"

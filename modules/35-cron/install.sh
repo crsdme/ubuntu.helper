@@ -7,7 +7,7 @@ load_config
 need_root_or_sudo
 
 EX="$ROOT_DIR/examples/cron"
-DST="$SERVICES_PATH/cron"
+DST="${CRON_DIR:-$SERVICES_PATH/cron}"
 mkdir -p "$DST/scripts" "$DST/log" "$DST/state"
 
 if [[ ! -f "$DST/tick.sh" ]]; then

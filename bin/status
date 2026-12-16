@@ -30,8 +30,8 @@ row health "$h" "${SERVICES_PATH}/health/status.txt"
 
 c=no
 systemctl is-enabled helper-cron.timer >/dev/null 2>&1 && c=timer
-[[ -d "${SERVICES_PATH}/cron" ]] && c="${c}+dir"
-row cron "$c" "${SERVICES_PATH}/cron"
+[[ -d "${CRON_DIR}" ]] && c="${c}+dir"
+row cron "$c" "${CRON_DIR}"
 
 [[ -f /etc/ssh/sshd_config.d/99-helper-ssh.conf ]] && row ssh locked "" || row ssh open "helper -ssh"
 

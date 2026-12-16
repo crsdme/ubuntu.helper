@@ -10,5 +10,6 @@
     "cron"
   ],
   "swap_gb": 2,
-  "ssh_allow_users": ""
+  "ssh_allow_users": "",
+  "cron_dir": "services/cron"
 }

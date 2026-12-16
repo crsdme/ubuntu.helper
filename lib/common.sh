@@ -65,14 +65,25 @@ load_config() {
   HOME_SERVICES_DIR="${HOME_SERVICES_DIR:-services}"
   APPS_PATH="${HOME}/${HOME_APPS_DIR}"
   SERVICES_PATH="${HOME}/${HOME_SERVICES_DIR}"
+  CRON_DIR="${CRON_DIR:-$SERVICES_PATH/cron}"
 
   if [[ -f "$CONFIG_JSON" ]]; then
-    local jswap jusers
+    local jswap jusers jcron
     jswap="$(json_get swap_gb "")"
     jusers="$(json_get ssh_allow_users "")"
+    jcron="$(json_get cron_dir "")"
     [[ -n "$jswap" ]] && SWAP_SIZE_GB="$jswap"
     [[ -n "$jusers" ]] && SSH_ALLOW_USERS="$jusers"
+    [[ -n "$jcron" ]] && CRON_DIR="$jcron"
   fi
+
+  # ~/… or relative → under $HOME; absolute stays
+  case "$CRON_DIR" in
+    "~/"*) CRON_DIR="${HOME}/${CRON_DIR:2}" ;;
+    "~") CRON_DIR="$HOME" ;;
+    /*) ;;
+    *) CRON_DIR="${HOME}/${CRON_DIR}" ;;
+  esac
 
   SSH_PASSWORD_AUTH="${SSH_PASSWORD_AUTH:-no}"
   SSH_PERMIT_ROOT="${SSH_PERMIT_ROOT:-prohibit-password}"

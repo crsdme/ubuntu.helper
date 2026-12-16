@@ -8,7 +8,8 @@ Ubuntu VPS host toolkit. Apps / compose — сами в `~/services`, не зд�
 
 1. на пк: ключ `ssh-keygen -t ed25519 -f ~/.ssh/vps-prod` + `examples/ssh-config` → `~/.ssh/config`
 2. на пк: `ssh-copy-id -i ~/.ssh/vps-prod.pub vps-prod`
-3. на vps: положить Helper (скопировать папку **или** `curl …/install.sh | HELPER_GITHUB=OWNER/REPO bash -s -- -path`)
+3. на vps: положить Helper (скопировать папку **или**  
+   `curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/main/install.sh | bash -s -- -path`)
 4. на vps: `cd ~/helper` → при желании править `config.json`
 5. на vps: `./helper -setup`
 6. на vps: UFW — см. `examples/ufw.md`
@@ -45,11 +46,14 @@ Ubuntu VPS host toolkit. Apps / compose — сами в `~/services`, не зд�
 
 ## cron
 
+Путь задаётся в `config.json` → `cron_dir` (по умолчанию `services/cron` = `~/services/cron`).  
+Примеры: `"cron_dir": "jobs"`, `"cron_dir": "~/mycron"`, `"cron_dir": "/opt/cron"`.
+
 После `-cron` (или в `-setup`):
 
-- `~/services/cron/jobs` — строки `м ч дом мес нед  script.sh`
-- `~/services/cron/scripts/` — только отсюда запускается (безопасно: без `../` и чужих путей)
-- логи: `~/services/cron/log/`
+- `$cron_dir/jobs` — строки `м ч дом мес нед  script.sh`
+- `$cron_dir/scripts/` — только отсюда запускается (без `../`)
+- логи: `$cron_dir/log/`
 
 Стартовые `backup.sh` / `prune.sh` копируются из `examples/cron/`. Правь под свои контейнеры БД.
 

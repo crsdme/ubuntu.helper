@@ -3,7 +3,7 @@
 set -euo pipefail
 
 INSTALL_DIR="${HELPER_DIR:-$HOME/helper}"
-HELPER_GITHUB="${HELPER_GITHUB:-}"
+HELPER_GITHUB="${HELPER_GITHUB:-crsdme/ubuntu.helper}"
 HELPER_REF="${HELPER_REF:-main}"
 HELPER_URL="${HELPER_URL:-}"
 
@@ -98,12 +98,12 @@ else
     cat >&2 <<'EOF'
 No local helper tree and no download URL.
 
-  HELPER_GITHUB=owner/repo
-  HELPER_URL=https://github.com/owner/repo/archive/refs/heads/main.tar.gz
+  HELPER_GITHUB=crsdme/ubuntu.helper
+  HELPER_URL=https://github.com/crsdme/ubuntu.helper/archive/refs/heads/main.tar.gz
   HELPER_DIR=~/helper
 
 Example:
-  curl -fsSL …/install.sh | HELPER_GITHUB=OWNER/REPO bash -s -- -path
+  curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/main/install.sh | bash -s -- -path
 EOF
     exit 1
   fi

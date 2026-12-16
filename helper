@@ -57,8 +57,14 @@ install_path_link() {
   local target="${ROOT}/helper"
   local link="${bin_dir}/helper"
   mkdir -p "$bin_dir"
-  ln -sfn "$target" "$link"
-  ok "linked $link -> $target"
+  chmod +x "$target" 2>/dev/null || true
+  # Wrapper (not symlink): works if /srv is noexec or helper lacks +x
+  cat >"$link" <<EOF
+#!/usr/bin/env bash
+exec bash $(printf '%q' "$target") "\$@"
+EOF
+  chmod +x "$link"
+  ok "installed $link -> bash $target"
   if [[ ":$PATH:" != *":$bin_dir:"* ]]; then
     warn "export PATH=\"\$HOME/.local/bin:\$PATH\"  (or re-login)"
     if ! grep -qF '.local/bin' "${HOME}/.bashrc" 2>/dev/null; then

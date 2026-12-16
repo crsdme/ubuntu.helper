@@ -33,6 +33,7 @@ Helper — Ubuntu VPS host bootstrap
   -cron               install scheduler (jobs in cron_dir)
   run NAME [args]     run script from scripts_dir
   run                 list scripts
+  self-update         pull latest Helper from GitHub (keeps config.json)
   -path / -link       helper on PATH
   -status -h
 
@@ -92,6 +93,16 @@ cmd_run() {
   [[ -x "$src" ]] || chmod +x "$src" 2>/dev/null || true
   log "run $(basename "$src") ($src)"
   exec bash "$src" "$@"
+}
+
+cmd_self_update() {
+  local gh="${HELPER_GITHUB:-crsdme/ubuntu.helper}"
+  local ref="${HELPER_REF:-master}"
+  local url="https://raw.githubusercontent.com/${gh}/${ref}/install.sh"
+  command -v curl >/dev/null 2>&1 || die "need curl"
+  log "self-update $gh @$ref → $ROOT (keeps config.json)"
+  # Fresh install.sh from GitHub so a broken local tree can still recover
+  curl -fsSL "$url" | HELPER_UPDATE=1 HELPER_DIR="$ROOT" HELPER_REF="$ref" HELPER_GITHUB="$gh" bash -s -- -path
 }
 
 SELECTED=()
@@ -158,12 +169,19 @@ expand_setup() {
   done
 }
 
-# helper run cache [args…]  — before flag parse
-if [[ "${1:-}" == "run" || "${1:-}" == "-run" || "${1:-}" == "--run" ]]; then
-  shift
-  cmd_run "$@"
-  exit $?
-fi
+# subcommands before flag parse
+case "${1:-}" in
+  run|-run|--run)
+    shift
+    cmd_run "$@"
+    exit $?
+    ;;
+  self-update|-self-update|--self-update|update-self|-update-self)
+    shift
+    cmd_self_update "$@"
+    exit $?
+    ;;
+esac
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

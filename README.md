@@ -113,15 +113,16 @@ helper -status
 
 ---
 
-## update
-
-`install.sh` inside `/srv/helper` uses the **local** tree unless you force a pull.
+## update Helper
 
 ```bash
-HELPER_UPDATE=1 HELPER_REF=master HELPER_DIR=/srv/helper bash /srv/helper/install.sh -path
+helper self-update
 ```
 
-Keeps `config.json`. Push to GitHub first. Run `helper -setup` only if modules/config changed.
+Pulls latest from GitHub into the install dir, keeps `config.json`, refreshes PATH wrapper.  
+Push to GitHub first. Run `helper -setup` / `helper -cron` only if modules or schedule wiring changed.
+
+Branch/repo override: `HELPER_REF=master HELPER_GITHUB=crsdme/ubuntu.helper helper self-update`
 
 ---
 
@@ -141,6 +142,7 @@ Keeps `config.json`. Push to GitHub first. Run `helper -setup` only if modules/c
 | `-cron` | scheduler (`cron_dir` + jobs) |
 | `run NAME` | run script from `scripts_dir` |
 | `run` | list scripts |
+| `self-update` | pull latest Helper from GitHub |
 | `-path` | `helper` on PATH |
 | `-status` | installed state |
 | `-h` | help |

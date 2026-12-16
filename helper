@@ -30,12 +30,68 @@ Helper — Ubuntu VPS host bootstrap
   -fail2ban           ban SSH brute-force
   -health             disk/RAM/docker → status.txt every 15m
   -swap / -swap=4     /swapfile (default 2G)
-  -cron               ~/services/cron jobs + scripts
+  -cron               install scheduler (jobs in cron_dir)
+  run NAME [args]     run script from scripts_dir
+  run                 list scripts
   -path / -link       helper on PATH
   -status -h
 
+scripts_dir = your scripts (helper run). cron_dir = optional schedule for those names.
 Edit config.json (see examples/). UFW: examples/ufw.md
 EOF
+}
+
+resolve_user_script() {
+  local name="$1"
+  local dir="$2"
+  local cand
+  [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "bad script name: $name"
+  for cand in "$dir/$name" "$dir/${name}.sh"; do
+    if [[ -f "$cand" ]]; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+cmd_run() {
+  load_config
+  local dir="${SCRIPTS_DIR}"
+  mkdir -p "$dir"
+
+  if [[ $# -eq 0 || "${1:-}" == "-l" || "${1:-}" == "--list" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    log "scripts_dir: $dir"
+    local f base
+    local any=0
+    shopt -s nullglob
+    for f in "$dir"/*; do
+      [[ -f "$f" ]] || continue
+      any=1
+      base="$(basename "$f")"
+      if [[ -x "$f" ]]; then
+        printf '  %s\n' "$base"
+      else
+        printf '  %s  (not +x — chmod +x)\n' "$base"
+      fi
+    done
+    shopt -u nullglob
+    if [[ "$any" -eq 0 ]]; then
+      warn "empty — put scripts in $dir then: helper run NAME"
+      warn "optional schedule: $CRON_DIR/jobs"
+    fi
+    return 0
+  fi
+
+  local name="$1"
+  shift
+  local src
+  if ! src="$(resolve_user_script "$name" "$dir")"; then
+    die "no script '$name' in $dir (try: helper run)"
+  fi
+  [[ -x "$src" ]] || chmod +x "$src" 2>/dev/null || true
+  log "run $(basename "$src") ($src)"
+  exec bash "$src" "$@"
 }
 
 SELECTED=()
@@ -58,6 +114,8 @@ install_path_link() {
   local link="${bin_dir}/helper"
   mkdir -p "$bin_dir"
   chmod +x "$target" 2>/dev/null || true
+  # rm first: `cat > symlink` follows the link and can overwrite ROOT/helper
+  rm -f "$link"
   # Wrapper (not symlink): works if /srv is noexec or helper lacks +x
   cat >"$link" <<EOF
 #!/usr/bin/env bash
@@ -100,6 +158,13 @@ expand_setup() {
   done
 }
 
+# helper run cache [args…]  — before flag parse
+if [[ "${1:-}" == "run" || "${1:-}" == "-run" || "${1:-}" == "--run" ]]; then
+  shift
+  cmd_run "$@"
+  exit $?
+fi
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
@@ -138,7 +203,7 @@ if [[ "$DO_SETUP" -eq 1 ]]; then
   expand_setup
 fi
 
-export HOME_APPS_DIR HOME_SERVICES_DIR APPS_PATH SERVICES_PATH CRON_DIR
+export HOME_APPS_DIR HOME_SERVICES_DIR APPS_PATH SERVICES_PATH CRON_DIR SCRIPTS_DIR
 export SWAP_SIZE_GB="${SWAP_SIZE_GB:-}"
 export APPLY_SSH_DROPIN SSH_ALLOW_USERS SSH_PASSWORD_AUTH SSH_PERMIT_ROOT
 

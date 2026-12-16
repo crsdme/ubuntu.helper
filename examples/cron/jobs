@@ -1,5 +1,10 @@
-# m h dom mon dow  script-in-scripts/
+# m h dom mon dow  script-name
+# Scripts live in scripts_dir (not here). Cron only schedules.
 # * = any. dow: 0=Sun … 6=Sat
+#
+#   nano /srv/services/scripts/cache.sh && chmod +x …
+#   helper run cache
+#   0 */6 * * * cache.sh     ← optional schedule
 #
 # examples:
 # 0 3 * * * backup.sh

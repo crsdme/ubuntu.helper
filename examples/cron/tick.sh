@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Run due jobs from ./jobs. Only scripts/NAME (no paths outside).
+# Run due jobs from ./jobs. Scripts come from SCRIPTS_DIR (helper run pool).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 JOBS="$ROOT/jobs"
-SCRIPTS="$ROOT/scripts"
+SCRIPTS="${SCRIPTS_DIR:-}"
 LOGDIR="$ROOT/log"
 STATEDIR="$ROOT/state"
-mkdir -p "$LOGDIR" "$STATEDIR" "$SCRIPTS"
+mkdir -p "$LOGDIR" "$STATEDIR"
+
+if [[ -z "$SCRIPTS" || ! -d "$SCRIPTS" ]]; then
+  # fallback: sibling ../scripts next to cron/
+  SCRIPTS="$(cd "$ROOT/.." && pwd)/scripts"
+fi
+mkdir -p "$SCRIPTS"
 
 [[ -f "$JOBS" ]] || exit 0
 
@@ -45,8 +51,14 @@ while IFS= read -r line || [[ -n "$line" ]]; do
 
   mark="$STATEDIR/${script}.${stamp}"
   [[ -e "$mark" ]] && continue
-  src="$SCRIPTS/$script"
-  [[ -f "$src" && -x "$src" ]] || { printf '%s SKIP missing/not +x %s\n' "$(date -Iseconds)" "$script" >>"$LOGDIR/cron.log"; continue; }
+
+  src=""
+  for cand in "$SCRIPTS/$script" "$SCRIPTS/${script}.sh"; do
+    if [[ -f "$cand" ]]; then src="$cand"; break; fi
+  done
+  # also accept name without forcing .sh when jobs list backup.sh and file is backup.sh
+  [[ -n "$src" ]] || { printf '%s SKIP missing %s (in %s)\n' "$(date -Iseconds)" "$script" "$SCRIPTS" >>"$LOGDIR/cron.log"; continue; }
+  [[ -x "$src" ]] || chmod +x "$src" 2>/dev/null || true
 
   : >"$mark"
   {

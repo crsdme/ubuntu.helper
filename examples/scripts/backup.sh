@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Best-practice starter: folder archives + docker DB dumps.
-# Edit PATHS / DB_CONTAINERS below. Runs from ~/services/cron/scripts/
+# Edit PATHS / DB_CONTAINERS below. Lives in scripts_dir (helper run / cron).
 set -euo pipefail
 
 KEEP_DAYS="${KEEP_DAYS:-14}"

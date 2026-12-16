@@ -28,6 +28,15 @@ systemctl is-enabled helper-health.timer >/dev/null 2>&1 && h=timer
 [[ -f "${SERVICES_PATH}/health/status.txt" ]] && h="${h}+status"
 row health "$h" "${SERVICES_PATH}/health/status.txt"
 
+s=no
+[[ -d "${SCRIPTS_DIR}" ]] && s=dir
+n=0
+shopt -s nullglob
+for _f in "${SCRIPTS_DIR}"/*; do [[ -f "$_f" ]] && n=$((n + 1)); done
+shopt -u nullglob
+[[ "$n" -gt 0 ]] && s="${s}+${n}"
+row scripts "$s" "${SCRIPTS_DIR}  (helper run)"
+
 c=no
 systemctl is-enabled helper-cron.timer >/dev/null 2>&1 && c=timer
 [[ -d "${CRON_DIR}" ]] && c="${c}+dir"
@@ -36,4 +45,4 @@ row cron "$c" "${CRON_DIR}"
 [[ -f /etc/ssh/sshd_config.d/99-helper-ssh.conf ]] && row ssh locked "" || row ssh open "helper -ssh"
 
 echo
-echo "Tip: helper -setup && helper -ssh && helper -status"
+echo "Tip: helper run | helper -setup && helper -ssh && helper -status"

@@ -65,6 +65,16 @@ else:
 PY
 }
 
+# ~/… or relative → under $HOME; absolute stays
+resolve_user_path() {
+  case "$1" in
+    "~/"*) printf '%s\n' "${HOME}/${1:2}" ;;
+    "~") printf '%s\n' "$HOME" ;;
+    /*) printf '%s\n' "$1" ;;
+    *) printf '%s\n' "${HOME}/${1}" ;;
+  esac
+}
+
 load_config() {
   local preset_swap="${SWAP_SIZE_GB-}"
   local preset_ssh_users="${SSH_ALLOW_USERS-}"
@@ -76,25 +86,24 @@ load_config() {
   HOME_SERVICES_DIR="${HOME_SERVICES_DIR:-services}"
   APPS_PATH="${HOME}/${HOME_APPS_DIR}"
   SERVICES_PATH="${HOME}/${HOME_SERVICES_DIR}"
+  # scripts = your tools; cron = scheduler that may call them
+  SCRIPTS_DIR="${SCRIPTS_DIR:-$SERVICES_PATH/scripts}"
   CRON_DIR="${CRON_DIR:-$SERVICES_PATH/cron}"
 
   if [[ -f "$CONFIG_JSON" ]]; then
-    local jswap jusers jcron
+    local jswap jusers jcron jscripts
     jswap="$(json_get swap_gb "")"
     jusers="$(json_get ssh_allow_users "")"
     jcron="$(json_get cron_dir "")"
+    jscripts="$(json_get scripts_dir "")"
     [[ -n "$jswap" ]] && SWAP_SIZE_GB="$jswap"
     [[ -n "$jusers" ]] && SSH_ALLOW_USERS="$jusers"
     [[ -n "$jcron" ]] && CRON_DIR="$jcron"
+    [[ -n "$jscripts" ]] && SCRIPTS_DIR="$jscripts"
   fi
 
-  # ~/… or relative → under $HOME; absolute stays
-  case "$CRON_DIR" in
-    "~/"*) CRON_DIR="${HOME}/${CRON_DIR:2}" ;;
-    "~") CRON_DIR="$HOME" ;;
-    /*) ;;
-    *) CRON_DIR="${HOME}/${CRON_DIR}" ;;
-  esac
+  CRON_DIR="$(resolve_user_path "$CRON_DIR")"
+  SCRIPTS_DIR="$(resolve_user_path "$SCRIPTS_DIR")"
 
   SSH_PASSWORD_AUTH="${SSH_PASSWORD_AUTH:-no}"
   SSH_PERMIT_ROOT="${SSH_PERMIT_ROOT:-prohibit-password}"

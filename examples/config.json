@@ -12,5 +12,6 @@
   ],
   "swap_gb": 2,
   "ssh_allow_users": "user",
+  "scripts_dir": "/srv/services/scripts",
   "cron_dir": "/srv/services/cron"
 }

@@ -46,7 +46,7 @@ chmod_tree() {
   chmod +x "$root"/bin/* 2>/dev/null || true
   chmod +x "$root"/modules/*/install.sh 2>/dev/null || true
   chmod +x "$root"/examples/cron/tick.sh 2>/dev/null || true
-  chmod +x "$root"/examples/cron/scripts/* 2>/dev/null || true
+  chmod +x "$root"/examples/scripts/* 2>/dev/null || true
   chmod +x "$root"/pipelines/health/*.sh 2>/dev/null || true
 }
 

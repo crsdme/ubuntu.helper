@@ -138,9 +138,24 @@ Keeps `config.json`. Push to GitHub first. Run `helper -setup` only if modules/c
 | `-fail2ban` | SSH brute-force ban |
 | `-health` | disk/RAM/docker every 15m |
 | `-swap` / `-swap=4` | `/swapfile` |
-| `-cron` | jobs under `cron_dir` |
+| `-cron` | scheduler (`cron_dir` + jobs) |
+| `run NAME` | run script from `scripts_dir` |
+| `run` | list scripts |
 | `-path` | `helper` on PATH |
 | `-status` | installed state |
 | `-h` | help |
+
+### scripts vs cron
+
+- **`scripts_dir`** — your scripts (`helper run`). Default `/srv/services/scripts`.
+- **`cron_dir`** — only schedule + logs. Optional; jobs call names from `scripts_dir`.
+
+```bash
+nano /srv/services/scripts/cache.sh
+chmod +x /srv/services/scripts/cache.sh
+helper run cache
+# optional schedule — /srv/services/cron/jobs:
+# 0 */6 * * * cache.sh
+```
 
 More samples: `examples/`.

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# shellcheck source=../lib/common.sh
+source "$(cd "$(dirname "$0")/.." && pwd)/lib/common.sh"
+load_config
+
+printf '%-12s %-10s %s\n' "MODULE" "PRESENT" "NOTES"
+printf '%-12s %-10s %s\n' "------" "-------" "-----"
+
+row() { printf '%-12s %-10s %s\n' "$1" "$2" "$3"; }
+
+have_cmd apt-get && row base yes "" || row base no ""
+have_cmd git && row git yes "" || row git no ""
+have_cmd docker && row docker yes "" || row docker no ""
+docker compose version >/dev/null 2>&1 && row compose yes "" || row compose no ""
+
+ufw="no"
+have_cmd ufw && ufw=installed
+have_cmd ufw && sudo ufw status 2>/dev/null | grep -qi 'Status: active' && ufw=active
+row ufw "$ufw" "manual: examples/ufw.md"
+
+[[ -f /etc/apt/apt.conf.d/20auto-upgrades ]] && row autoupdate yes "security" || row autoupdate no ""
+swapon --show 2>/dev/null | grep -q . && row swap yes "/swapfile" || row swap no ""
+systemctl is-active fail2ban >/dev/null 2>&1 && row fail2ban active "" || row fail2ban no ""
+
+h=no
+systemctl is-enabled helper-health.timer >/dev/null 2>&1 && h=timer
+[[ -f "${SERVICES_PATH}/health/status.txt" ]] && h="${h}+status"
+row health "$h" "${SERVICES_PATH}/health/status.txt"
+
+c=no
+systemctl is-enabled helper-cron.timer >/dev/null 2>&1 && c=timer
+[[ -d "${SERVICES_PATH}/cron" ]] && c="${c}+dir"
+row cron "$c" "${SERVICES_PATH}/cron"
+
+[[ -f /etc/ssh/sshd_config.d/99-helper-ssh.conf ]] && row ssh locked "" || row ssh open "helper -ssh"
+
+echo
+echo "Tip: helper -setup && helper -ssh && helper -status"

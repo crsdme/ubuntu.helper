@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Apply named modules, or config.json setup[] if no args.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=../lib/common.sh
+source "$ROOT/lib/common.sh"
+# shellcheck source=../lib/modules.sh
+source "$ROOT/lib/modules.sh"
+load_config
+
+if [[ $# -eq 0 ]]; then
+  list="$(json_get setup "git docker update autoupdate fail2ban swap health cron")"
+  # shellcheck disable=SC2086
+  set -- $list
+fi
+
+FINAL=(base "$@")
+log "plan: ${FINAL[*]}"
+run_modules_ordered 1 "${FINAL[@]}"
+log "done"

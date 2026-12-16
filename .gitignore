@@ -1,0 +1,7 @@
+**/.env
+**/backup.env
+**/letsencrypt/
+**/*.sql
+**/*.tgz
+.DS_Store
+*.swp

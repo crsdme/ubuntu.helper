@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Shared helpers for modules and bin/* scripts.
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG_JSON="${CONFIG_JSON:-$ROOT_DIR/config.json}"
+
+log()  { printf '==> %s\n' "$*"; }
+ok()   { printf '    OK  %s\n' "$*"; }
+skip() { printf '    SKIP %s\n' "$*"; }
+warn() { printf '    WARN %s\n' "$*" >&2; }
+die()  { printf '    ERR  %s\n' "$*" >&2; exit 1; }
+
+need_root_or_sudo() {
+  if [[ "${EUID}" -eq 0 ]]; then
+    SUDO=""
+  elif command -v sudo >/dev/null 2>&1; then
+    SUDO="sudo"
+  else
+    die "Need root or sudo"
+  fi
+}
+
+# Read string/number/array from config.json via python3
+json_get() {
+  local key="$1"
+  local default="${2-}"
+  if [[ ! -f "$CONFIG_JSON" ]]; then
+    printf '%s' "$default"
+    return 0
+  fi
+  python3 - "$CONFIG_JSON" "$key" "$default" <<'PY'
+import json, sys
+path, key, default = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+except Exception:
+    print(default, end="")
+    raise SystemExit(0)
+cur = data
+for part in key.split("."):
+    if isinstance(cur, dict) and part in cur:
+        cur = cur[part]
+    else:
+        print(default, end="")
+        raise SystemExit(0)
+if isinstance(cur, list):
+    print(" ".join(str(x) for x in cur), end="")
+elif cur is None:
+    print(default, end="")
+else:
+    print(cur, end="")
+PY
+}
+
+load_config() {
+  local preset_swap="${SWAP_SIZE_GB-}"
+  local preset_ssh_users="${SSH_ALLOW_USERS-}"
+  local preset_ssh_dropin="${APPLY_SSH_DROPIN-}"
+  local preset_ssh_pw="${SSH_PASSWORD_AUTH-}"
+  local preset_ssh_root="${SSH_PERMIT_ROOT-}"
+
+  HOME_APPS_DIR="${HOME_APPS_DIR:-apps}"
+  HOME_SERVICES_DIR="${HOME_SERVICES_DIR:-services}"
+  APPS_PATH="${HOME}/${HOME_APPS_DIR}"
+  SERVICES_PATH="${HOME}/${HOME_SERVICES_DIR}"
+
+  if [[ -f "$CONFIG_JSON" ]]; then
+    local jswap jusers
+    jswap="$(json_get swap_gb "")"
+    jusers="$(json_get ssh_allow_users "")"
+    [[ -n "$jswap" ]] && SWAP_SIZE_GB="$jswap"
+    [[ -n "$jusers" ]] && SSH_ALLOW_USERS="$jusers"
+  fi
+
+  SSH_PASSWORD_AUTH="${SSH_PASSWORD_AUTH:-no}"
+  SSH_PERMIT_ROOT="${SSH_PERMIT_ROOT:-prohibit-password}"
+
+  if [[ -n "${preset_swap}" ]]; then SWAP_SIZE_GB="$preset_swap"; fi
+  if [[ -n "${preset_ssh_users}" ]]; then SSH_ALLOW_USERS="$preset_ssh_users"; fi
+  if [[ -n "${preset_ssh_dropin}" ]]; then APPLY_SSH_DROPIN="$preset_ssh_dropin"; fi
+  if [[ -n "${preset_ssh_pw}" ]]; then SSH_PASSWORD_AUTH="$preset_ssh_pw"; fi
+  if [[ -n "${preset_ssh_root}" ]]; then SSH_PERMIT_ROOT="$preset_ssh_root"; fi
+
+  SWAP_SIZE_GB="${SWAP_SIZE_GB:-2}"
+}
+
+module_enabled() {
+  local key="$1"
+  local val="${!key:-0}"
+  [[ "$val" == "1" || "$val" == "true" || "$val" == "yes" ]]
+}
+
+have_cmd() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+is_pkg_installed() {
+  dpkg -s "$1" >/dev/null 2>&1
+}
+
+run_as_root() {
+  need_root_or_sudo
+  # shellcheck disable=SC2086
+  $SUDO "$@"
+}

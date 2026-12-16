@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Install Helper WITHOUT git — curl/wget + tar.
+set -euo pipefail
+
+INSTALL_DIR="${HELPER_DIR:-$HOME/helper}"
+HELPER_GITHUB="${HELPER_GITHUB:-}"
+HELPER_REF="${HELPER_REF:-main}"
+HELPER_URL="${HELPER_URL:-}"
+
+log()  { printf '==> %s\n' "$*"; }
+ok()   { printf '    OK  %s\n' "$*"; }
+warn() { printf '    WARN %s\n' "$*" >&2; }
+die()  { printf '    ERR  %s\n' "$*" >&2; exit 1; }
+
+need_cmd() {
+  command -v "$1" >/dev/null 2>&1 || die "need '$1' (apt install it first)"
+}
+
+resolve_url() {
+  if [[ -n "$HELPER_URL" ]]; then
+    printf '%s\n' "$HELPER_URL"
+    return
+  fi
+  if [[ -n "$HELPER_GITHUB" ]]; then
+    printf 'https://github.com/%s/archive/refs/heads/%s.tar.gz\n' "$HELPER_GITHUB" "$HELPER_REF"
+    return
+  fi
+  printf '\n'
+}
+
+self_dir=""
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+
+find_helper() {
+  local root="$1"
+  [[ -f "$root/helper" && -d "$root/modules" && -d "$root/lib" ]]
+}
+
+chmod_tree() {
+  local root="$1"
+  chmod +x "$root/helper" "$root/install.sh" 2>/dev/null || true
+  chmod +x "$root"/bin/* 2>/dev/null || true
+  chmod +x "$root"/modules/*/install.sh 2>/dev/null || true
+  chmod +x "$root"/examples/cron/tick.sh 2>/dev/null || true
+  chmod +x "$root"/examples/cron/scripts/* 2>/dev/null || true
+  chmod +x "$root"/pipelines/health/*.sh 2>/dev/null || true
+}
+
+download_and_extract() {
+  local url="$1"
+  need_cmd curl
+  need_cmd tar
+
+  local tmp
+  tmp="$(mktemp -d)"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$tmp'" RETURN
+
+  local archive="$tmp/helper.archive"
+  log "download $url"
+  curl -fsSL "$url" -o "$archive"
+
+  local extract="$tmp/extract"
+  mkdir -p "$extract"
+  case "$url" in
+    *.zip) need_cmd unzip; unzip -q "$archive" -d "$extract" ;;
+    *) tar -xzf "$archive" -C "$extract" ;;
+  esac
+
+  local src
+  src="$(find "$extract" -mindepth 1 -maxdepth 1 -type d | head -1)"
+  [[ -n "$src" ]] || die "empty archive"
+  find_helper "$src" || die "archive has no helper/modules"
+
+  mkdir -p "$(dirname "$INSTALL_DIR")" "$INSTALL_DIR"
+  local keep_cfg="$tmp/keep-config.json"
+  [[ -f "$INSTALL_DIR/config.json" ]] && cp "$INSTALL_DIR/config.json" "$keep_cfg" || true
+  log "install/refresh $INSTALL_DIR"
+  cp -a "$src"/. "$INSTALL_DIR"/
+  if [[ -f "$keep_cfg" ]]; then
+    cp "$keep_cfg" "$INSTALL_DIR/config.json"
+    ok "kept config.json"
+  fi
+}
+
+ROOT=""
+if [[ -n "$self_dir" ]] && find_helper "$self_dir"; then
+  ROOT="$self_dir"
+  log "using local tree: $ROOT"
+elif find_helper "$INSTALL_DIR"; then
+  ROOT="$INSTALL_DIR"
+  log "using existing: $ROOT"
+else
+  url="$(resolve_url)"
+  if [[ -z "$url" ]]; then
+    cat >&2 <<'EOF'
+No local helper tree and no download URL.
+
+  HELPER_GITHUB=owner/repo
+  HELPER_URL=https://github.com/owner/repo/archive/refs/heads/main.tar.gz
+  HELPER_DIR=~/helper
+
+Example:
+  curl -fsSL …/install.sh | HELPER_GITHUB=OWNER/REPO bash -s -- -path
+EOF
+    exit 1
+  fi
+  download_and_extract "$url"
+  ROOT="$INSTALL_DIR"
+fi
+
+chmod_tree "$ROOT"
+ok "ready at $ROOT"
+
+if [[ $# -eq 0 ]]; then
+  set -- -path
+  warn "no flags — running: helper -path"
+fi
+
+log "helper $*"
+cd "$ROOT"
+exec bash "$ROOT/helper" "$@"

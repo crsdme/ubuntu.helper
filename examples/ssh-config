@@ -1,0 +1,7 @@
+# ~/.ssh/config on PC — 1 key per VPS, passphrase prompted (or use ssh-agent)
+
+Host vps-prod
+  HostName YOUR_IP
+  User ubuntu
+  IdentityFile ~/.ssh/vps-prod
+  IdentitiesOnly yes

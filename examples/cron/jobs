@@ -1,0 +1,10 @@
+# m h dom mon dow  script-in-scripts/
+# * = any. dow: 0=Sun … 6=Sat
+#
+# examples:
+# 0 3 * * * backup.sh
+# 15 4 * * 0 prune.sh
+# */15 … not supported — use helper -health for frequent checks
+
+0 3 * * * backup.sh
+15 4 * * 0 prune.sh

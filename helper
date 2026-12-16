@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Helper — Ubuntu VPS host bootstrap
+#
+#   ./helper -setup
+#   helper -ssh          # after key login works
+#   helper -status
+#
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/common.sh
+source "$ROOT/lib/common.sh"
+# shellcheck source=lib/modules.sh
+source "$ROOT/lib/modules.sh"
+
+usage() {
+  cat <<'EOF'
+Helper — Ubuntu VPS host bootstrap
+
+  -setup              modules from config.json → setup[]
+  -ssh                key-only SSH (after pubkey works)
+  -git -docker        install tools
+  -compose / -no-compose
+  -update             apt upgrade now
+  -autoupdate         security auto-updates
+  -fail2ban           ban SSH brute-force
+  -health             disk/RAM/docker → status.txt every 15m
+  -swap / -swap=4     /swapfile (default 2G)
+  -cron               ~/services/cron jobs + scripts
+  -path / -link       helper on PATH
+  -status -h
+
+Edit config.json (see examples/). UFW: examples/ufw.md
+EOF
+}
+
+SELECTED=()
+NO_COMPOSE=0
+DOCKER_SELECTED=0
+DO_STATUS=0
+DO_LINK=0
+DO_SETUP=0
+
+add() {
+  local x
+  for x in "$@"; do
+    SELECTED+=("$x")
+  done
+}
+
+install_path_link() {
+  local bin_dir="${HOME}/.local/bin"
+  local target="${ROOT}/helper"
+  local link="${bin_dir}/helper"
+  mkdir -p "$bin_dir"
+  ln -sfn "$target" "$link"
+  ok "linked $link -> $target"
+  if [[ ":$PATH:" != *":$bin_dir:"* ]]; then
+    warn "export PATH=\"\$HOME/.local/bin:\$PATH\"  (or re-login)"
+    if ! grep -qF '.local/bin' "${HOME}/.bashrc" 2>/dev/null; then
+      printf '\n# Helper\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "${HOME}/.bashrc"
+      ok "appended PATH to ~/.bashrc"
+    fi
+  fi
+  log "run: helper --help"
+}
+
+expand_setup() {
+  local list
+  list="$(json_get setup "git docker update autoupdate fail2ban swap health cron")"
+  log "setup: $list"
+  local tok
+  # shellcheck disable=SC2086
+  for tok in $list; do
+    tok="$(echo "$tok" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:],')"
+    [[ -z "$tok" ]] && continue
+    case "$tok" in
+      git) add git ;;
+      docker) add docker; DOCKER_SELECTED=1 ;;
+      compose) add compose ;;
+      update) add update ;;
+      autoupdate|sec-updates) add autoupdate ;;
+      fail2ban) add fail2ban ;;
+      swap) add swap ;;
+      health|healthcheck) add health ;;
+      cron) add cron ;;
+      ssh) warn "ssh not in -setup (run helper -ssh after key login)" ;;
+      *) die "unknown setup module in config.json: $tok" ;;
+    esac
+  done
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    -setup|--setup) DO_SETUP=1 ;;
+    -ssh|--ssh) add ssh ;;
+    -link|--link|-path|--path|-install-path|--install-path) DO_LINK=1 ;;
+    -status|--status) DO_STATUS=1 ;;
+    -git|--git) add git ;;
+    -docker|--docker) add docker; DOCKER_SELECTED=1 ;;
+    -compose|--compose) add compose ;;
+    -no-compose|--no-compose) NO_COMPOSE=1 ;;
+    -update|--update) add update ;;
+    -autoupdate|--autoupdate|-sec-updates|--sec-updates) add autoupdate ;;
+    -fail2ban|--fail2ban) add fail2ban ;;
+    -health|--health|-healthcheck|--healthcheck) add health ;;
+    -cron|--cron) add cron ;;
+    -swap|--swap) add swap ;;
+    -swap=*)
+      export SWAP_SIZE_GB="${1#*=}"
+      add swap
+      ;;
+    --swap=*)
+      export SWAP_SIZE_GB="${1#*=}"
+      add swap
+      ;;
+    *)
+      die "Unknown flag: $1 (try helper --help)"
+      ;;
+  esac
+  shift
+done
+
+load_config
+
+if [[ "$DO_SETUP" -eq 1 ]]; then
+  expand_setup
+fi
+
+export HOME_APPS_DIR HOME_SERVICES_DIR APPS_PATH SERVICES_PATH
+export SWAP_SIZE_GB="${SWAP_SIZE_GB:-}"
+export APPLY_SSH_DROPIN SSH_ALLOW_USERS SSH_PASSWORD_AUTH SSH_PERMIT_ROOT
+
+if [[ "$DO_LINK" -eq 1 ]]; then
+  install_path_link
+  if [[ "$DO_STATUS" -eq 0 && "$DO_SETUP" -eq 0 && ${#SELECTED[@]} -eq 0 ]]; then
+    exit 0
+  fi
+fi
+
+if [[ "$DO_STATUS" -eq 1 ]]; then
+  exec "$ROOT/bin/status"
+fi
+
+if [[ ${#SELECTED[@]} -eq 0 ]]; then
+  warn "nothing selected — try: helper -setup"
+fi
+
+if [[ "$DOCKER_SELECTED" -eq 1 && "$NO_COMPOSE" -eq 0 ]]; then
+  add compose
+fi
+
+FINAL=(base "${SELECTED[@]}")
+
+log "plan: ${FINAL[*]}"
+run_modules_ordered 1 "${FINAL[@]}"
+log "done"

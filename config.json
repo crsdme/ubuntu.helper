@@ -1,15 +1,15 @@
 {
   "setup": [
+    "swap",
     "git",
-    "docker",
     "update",
     "autoupdate",
     "fail2ban",
-    "swap",
+    "docker",
     "health",
     "cron"
   ],
   "swap_gb": 2,
-  "ssh_allow_users": "",
-  "cron_dir": "services/cron"
+  "ssh_allow_users": "user",
+  "cron_dir": "/srv/services/cron"
 }

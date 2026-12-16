@@ -5,11 +5,22 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_JSON="${CONFIG_JSON:-$ROOT_DIR/config.json}"
 
-log()  { printf '==> %s\n' "$*"; }
-ok()   { printf '    OK  %s\n' "$*"; }
-skip() { printf '    SKIP %s\n' "$*"; }
-warn() { printf '    WARN %s\n' "$*" >&2; }
-die()  { printf '    ERR  %s\n' "$*" >&2; exit 1; }
+HELPER_T0="${HELPER_T0:-$(date +%s)}"
+
+elapsed_str() {
+  local t0="${1:-$HELPER_T0}"
+  local now sec
+  now="$(date +%s)"
+  sec=$((now - t0))
+  if [[ "$sec" -lt 0 ]]; then sec=0; fi
+  printf '%dm%02ds' $((sec / 60)) $((sec % 60))
+}
+
+log()  { printf '==> [%s] %s\n' "$(elapsed_str)" "$*"; }
+ok()   { printf '    OK  [%s] %s\n' "$(elapsed_str)" "$*"; }
+skip() { printf '    SKIP [%s] %s\n' "$(elapsed_str)" "$*"; }
+warn() { printf '    WARN [%s] %s\n' "$(elapsed_str)" "$*" >&2; }
+die()  { printf '    ERR  [%s] %s\n' "$(elapsed_str)" "$*" >&2; exit 1; }
 
 need_root_or_sudo() {
   if [[ "${EUID}" -eq 0 ]]; then

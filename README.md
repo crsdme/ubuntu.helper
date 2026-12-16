@@ -1,41 +1,100 @@
 # Helper
 
-Ubuntu VPS host toolkit. Apps / compose — сами в `~/services`, не здесь.
+Ubuntu VPS toolkit (firewall/docker/swap/cron…). Приложения — сами в `/srv` или `~/`.
 
-Конфиг: **`config.json`** (правка на месте). Образцы — папка **`examples/`**.
+Конфиг: **`/srv/helper/config.json`** (или `~/helper/config.json`).  
+`examples/config.json` — только образец. Правишь → снова `./helper -setup`.
 
 ## setup
 
-ПК = Windows (PowerShell). VPS = Ubuntu.
+ПК = Windows. VPS = Ubuntu. Короткий план:
 
-1. на пк: OpenSSH Client (Параметры → Приложения → Доп. компоненты) или уже есть в терминале
-2. на пк: ключ  
-   `ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\vps-prod`
-3. на пк: конфиг — создай `%USERPROFILE%\.ssh\config` (из `examples/ssh-config`), подставь IP;  
-   `IdentityFile` = `C:\Users\ТЫ\.ssh\vps-prod` (или `%USERPROFILE%\.ssh\vps-prod`)
-4. на пк: закинуть pubkey на VPS (пароль один раз; `ssh-copy-id` на Windows часто нет):  
-   `type $env:USERPROFILE\.ssh\vps-prod.pub | ssh ubuntu@ТВОЙ_IP "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"`  
-   либо вставь содержимое `.pub` в панели VPS
-5. на пк: `ssh vps-prod` (должен пустить по ключу)
-6. на vps: Helper  
-   `curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | bash -s -- -path`  
-   или скопируй папку на сервер
-7. на vps: `cd ~/helper` → при желании `nano config.json`
-8. на vps: `./helper -setup`
-9. на vps: UFW — `examples/ufw.md`
-10. на vps: `helper -ssh` → `sudo sshd -t && sudo systemctl reload ssh`
-11. на пк: снова `ssh vps-prod`
-12. на vps: `helper -status`
+### 1. Создать ключ (ПК)
 
-Один ключ = один VPS. Passphrase каждый раз — ок. Реже спрашивать:  
-`Get-Service ssh-agent | Set-Service -StartupType Manual; Start-Service ssh-agent; ssh-add $env:USERPROFILE\.ssh\vps-prod`
+```powershell
+mkdir $env:USERPROFILE\.ssh -Force
+ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\ruins\ruins
+```
+
+`%USERPROFILE%\.ssh\config` (см. `examples/ssh-config`):
+
+```
+Host ruins.ssh
+  HostName ТВОЙ_IP
+  User root
+  IdentityFile C:\Users\User\.ssh\ruins\ruins
+  IdentitiesOnly yes
+```
+
+Pubkey на VPS (под root один раз) или в панели хостинга.
+
+### 2. Создать пользователя и доступы (VPS, под root)
+
+См. `examples/create-user.md`:
+
+```bash
+adduser user && usermod -aG sudo user
+# pubkey → /home/user/.ssh/authorized_keys
+# chown -R user:user /home/user/.ssh
+```
+
+На ПК в config смени: `User user`.
+
+### 3. Скачать Helper + сразу PATH (VPS)
+
+`-path` в конце = symlink `helper` в `~/.local/bin` и строка в `~/.bashrc`.
+
+```bash
+sudo mkdir -p /srv/helper /srv/apps /srv/services
+sudo chown -R "$USER:$USER" /srv/helper /srv/apps /srv/services
+
+curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh \
+  | HELPER_REF=master HELPER_DIR=/srv/helper bash -s -- -path
+```
+
+Чтобы в **этом же** терминале заработало просто `helper` (без `./`):  
+`source ~/.bashrc` — подтянуть PATH.  
+Или закрой SSH и зайди снова — то же самое без `source`.
+
+Дальше везде: `helper …` (не обязательно `cd /srv/helper`).
+
+### 4. Config + SSH lock
+
+```bash
+nano /srv/helper/config.json   # setup[], swap_gb, ssh_allow_users, cron_dir
+# UFW: examples/ufw.md
+
+# когда ключ уже пускает:
+helper -ssh
+sudo sshd -t && sudo systemctl reload ssh
+```
+
+### 5. Зайти под user (ПК)
+
+```powershell
+ssh ruins.ssh
+```
+
+Host key changed после переустановки VPS: `ssh-keygen -R ТВОЙ_IP`
+
+### 6. Пакеты / swap / остальное — через `helper`
+
+```bash
+helper -setup          # сам: swap → update → docker → …
+# или по шагам:  helper -swap   потом   helper -setup
+helper -status
+```
+
+Потом: compose из `examples/`, cron, домены.
+
+---
 
 ## flags
 
 | флаг | зачем |
 |------|--------|
-| `-setup` | модули из `config.json` → `setup` |
-| `-ssh` | только вход по ключу (после того как ключ уже пускает) |
+| `-setup` | модули из `config.json` |
+| `-ssh` | только вход по ключу |
 | `-git` | git |
 | `-docker` | Docker + compose |
 | `-compose` | только compose |
@@ -43,36 +102,13 @@ Ubuntu VPS host toolkit. Apps / compose — сами в `~/services`, не зд�
 | `-update` | apt upgrade сейчас |
 | `-autoupdate` | security auto-updates |
 | `-fail2ban` | бан SSH brute-force |
-| `-health` | диск/RAM/docker каждые 15 мин → `~/services/health/status.txt` |
-| `-swap` / `-swap=4` | файл **`/swapfile`** на корневом диске (+ fstab) |
-| `-cron` | `~/services/cron` — свои скрипты по расписанию |
-| `-path` / `-link` | `helper` в PATH |
+| `-health` | диск/RAM/docker → status.txt |
+| `-swap` / `-swap=4` | `/swapfile` |
+| `-cron` | jobs + scripts |
+| `-path` / `-link` | helper в PATH |
 | `-status` | что стоит |
 | `-h` | help |
 
-## health
-
-Раз в 15 минут смотрит диск `/`, память, docker; пишет `~/services/health/status.txt` (+ лог). Это не uptime сайта снаружи.
-
-## cron
-
-Путь задаётся в `config.json` → `cron_dir` (по умолчанию `services/cron` = `~/services/cron`).  
-Примеры: `"cron_dir": "jobs"`, `"cron_dir": "~/mycron"`, `"cron_dir": "/opt/cron"`.
-
-После `-cron` (или в `-setup`):
-
-- `$cron_dir/jobs` — строки `м ч дом мес нед  script.sh`
-- `$cron_dir/scripts/` — только отсюда запускается (без `../`)
-- логи: `$cron_dir/log/`
-
-Стартовые `backup.sh` / `prune.sh` копируются из `examples/cron/`. Правь под свои контейнеры БД.
-
-**Насколько ок:** нормально для своего VPS, если скрипты только твои и без `curl|bash` из сети. Timer от пользователя Helper; `prune.sh` дергает `sudo apt` — нужен NOPASSWD или пароль в логе упадёт.
-
-## backup (через cron)
-
-`examples/cron/scripts/backup.sh`: архивирует папки из `PATHS`, делает `pg_dumpall` / `mysqldump` из docker-контейнеров, кладёт в `~/services/backups/ДАТА/`, старое чистит по `KEEP_DAYS`. Под себя — копия в `~/services/cron/scripts/` и правки.
-
 ## examples/
 
-Сюда клади свой best practice и копируй руками на хост: `config.json`, `ufw.md`, `ssh-config`, `cron/`.
+`create-user.md`, `ufw.md`, `ssh-config`, `config.json`, `docker-compose.yml`, `cron/`, `secrets.md`, `jenkins.md`.

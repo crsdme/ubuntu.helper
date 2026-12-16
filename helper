@@ -152,6 +152,9 @@ fi
 
 FINAL=(base "${SELECTED[@]}")
 
+HELPER_T0="$(date +%s)"
+export HELPER_T0
+log "config: $CONFIG_JSON"
 log "plan: ${FINAL[*]}"
 run_modules_ordered 1 "${FINAL[@]}"
-log "done"
+log "done — total $(elapsed_str)"

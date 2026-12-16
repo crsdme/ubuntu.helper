@@ -35,14 +35,17 @@ declare -A MODULE_NEEDS=(
   [health]=""
 )
 
+# swap сразу после base — до apt/docker, чтобы маленький VPS не умирал без памяти
 MODULE_ORDER=(
-  base update swap git ssh fail2ban
+  base swap update git ssh fail2ban
   docker compose health cron autoupdate
 )
 
 run_module() {
   local name="$1"
   local force="${2:-0}"
+  local step="${3:-}"
+  local total="${4:-}"
   local dir="${MODULE_DIR[$name]:-}"
   local key="${MODULE_KEY[$name]:-}"
 
@@ -67,8 +70,17 @@ run_module() {
 
   local install="$ROOT_DIR/$dir/install.sh"
   [[ -f "$install" ]] || die "Missing $install"
-  log "module $name"
+
+  local t_mod
+  t_mod="$(date +%s)"
+  if [[ -n "$step" && -n "$total" ]]; then
+    log "step $step/$total — module $name"
+  else
+    log "module $name"
+  fi
+
   bash "$install"
+  ok "module $name finished (took $(elapsed_str "$t_mod"), total $(elapsed_str))"
 }
 
 run_modules_ordered() {
@@ -76,11 +88,21 @@ run_modules_ordered() {
   shift
   local -A want=()
   local n
+  local -a planned=()
+
   for n in "$@"; do
     want["$n"]=1
   done
   for n in "${MODULE_ORDER[@]}"; do
     [[ "${want[$n]:-}" == "1" ]] || continue
-    run_module "$n" "$force"
+    planned+=("$n")
+  done
+
+  local total="${#planned[@]}"
+  local i=0
+  log "running $total module(s): ${planned[*]}"
+  for n in "${planned[@]}"; do
+    i=$((i + 1))
+    run_module "$n" "$force" "$i" "$total"
   done
 }

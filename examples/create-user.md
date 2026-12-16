@@ -1,42 +1,55 @@
-# Создать обычного юзера (вместо работы под root)
+# Создать юзера `user` + SSH-ключ
 
-На VPS под root:
+## На VPS (сейчас под root)
 
 ```bash
 # 1. юзер + sudo
-# adduser спросит пароль — это пароль для sudo на сервере (не для SSH, если есть ключ)
-adduser ubuntu
-usermod -aG sudo ubuntu
+# adduser спросит пароль — для sudo, не для SSH
+adduser user
+usermod -aG sudo user
 
 # опционально: sudo без пароля
-# echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' | tee /etc/sudoers.d/ubuntu && chmod 440 /etc/sudoers.d/ubuntu
+# echo 'user ALL=(ALL) NOPASSWD:ALL' | tee /etc/sudoers.d/user && chmod 440 /etc/sudoers.d/user
 
-# 2. SSH-ключ (тот же .pub с ПК, или новый)
-mkdir -p /home/ubuntu/.ssh
-chmod 700 /home/ubuntu/.ssh
-nano /home/ubuntu/.ssh/authorized_keys   # вставь содержимое ruins.pub
-chmod 600 /home/ubuntu/.ssh/authorized_keys
-chown -R ubuntu:ubuntu /home/ubuntu/.ssh
+# 2. тот же pubkey с ПК (ruins.pub)
+mkdir -p /home/user/.ssh
+chmod 700 /home/user/.ssh
+# вставь одну строку из .pub:
+nano /home/user/.ssh/authorized_keys
+# или сразу:
+# cat >> /home/user/.ssh/authorized_keys <<'EOF'
+# ssh-ed25519 AAAA... ruins
+# EOF
 
-# 3. проверка: с ПК зайти как ubuntu (вторая сессия!)
-#    ssh -i ... ubuntu@IP
+chmod 600 /home/user/.ssh/authorized_keys
+chown -R user:user /home/user/.ssh
 ```
 
-На ПК в `%USERPROFILE%\.ssh\config`:
+## На ПК (Windows) — `%USERPROFILE%\.ssh\config`
 
 ```
 Host ruins.ssh
   HostName YOUR_IP
-  User ubuntu
+  User user
   IdentityFile C:\Users\User\.ssh\ruins\ruins
   IdentitiesOnly yes
 ```
 
-Когда `ssh ruins.ssh` пускает как **ubuntu**:
+## Проверка
+
+1. С ПК: `ssh ruins.ssh` — должен пустить как **user** (passphrase ключа, не пароль сервера).
+2. На VPS: `whoami` → `user`, `echo $HOME` → `/home/user`.
+3. Только после этого можно убрать ключ у root / не заходить как root.
+
+## Дальше
+
+Всё под `user`:
 
 ```bash
-# под root можно отключить вход по ключу для root (по желанию)
-# или просто не класть ключи в /root/.ssh/authorized_keys
+cd ~
+curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | HELPER_REF=master bash -s -- -path
+source ~/.bashrc
+cd ~/helper && ./helper -setup
 ```
 
-Дальше Helper и всё остальное — уже под `ubuntu` (`~/helper`, `~/apps`, `~/services`).
+Пути: `/home/user/helper`, `/home/user/apps`, `/home/user/services`.

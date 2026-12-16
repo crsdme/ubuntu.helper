@@ -1,7 +1,8 @@
-# ~/.ssh/config on PC — 1 key per VPS, passphrase prompted (or use ssh-agent)
+# Windows: сохранить как %USERPROFILE%\.ssh\config
+# (C:\Users\ИМЯ\.ssh\config)
 
 Host vps-prod
   HostName YOUR_IP
   User ubuntu
-  IdentityFile ~/.ssh/vps-prod
+  IdentityFile C:\Users\User\.ssh\vps-prod
   IdentitiesOnly yes

@@ -6,19 +6,29 @@ Ubuntu VPS host toolkit. Apps / compose — сами в `~/services`, не зд�
 
 ## setup
 
-1. на пк: ключ `ssh-keygen -t ed25519 -f ~/.ssh/vps-prod` + `examples/ssh-config` → `~/.ssh/config`
-2. на пк: `ssh-copy-id -i ~/.ssh/vps-prod.pub vps-prod`
-3. на vps: положить Helper (скопировать папку **или**  
-   `curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/main/install.sh | bash -s -- -path`)
-4. на vps: `cd ~/helper` → при желании править `config.json`
-5. на vps: `./helper -setup`
-6. на vps: UFW — см. `examples/ufw.md`
-7. на пк: `ssh vps-prod`
-8. на vps: `helper -ssh` → `sudo sshd -t && sudo systemctl reload ssh`
-9. на пк: `ssh vps-prod`
-10. на vps: `helper -status`
+ПК = Windows (PowerShell). VPS = Ubuntu.
 
-Один ключ на один VPS — нормально. Passphrase каждый раз — ок; реже спрашивать: `ssh-add ~/.ssh/vps-prod` (ssh-agent).
+1. на пк: OpenSSH Client (Параметры → Приложения → Доп. компоненты) или уже есть в терминале
+2. на пк: ключ  
+   `ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\vps-prod`
+3. на пк: конфиг — создай `%USERPROFILE%\.ssh\config` (из `examples/ssh-config`), подставь IP;  
+   `IdentityFile` = `C:\Users\ТЫ\.ssh\vps-prod` (или `%USERPROFILE%\.ssh\vps-prod`)
+4. на пк: закинуть pubkey на VPS (пароль один раз; `ssh-copy-id` на Windows часто нет):  
+   `type $env:USERPROFILE\.ssh\vps-prod.pub | ssh ubuntu@ТВОЙ_IP "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"`  
+   либо вставь содержимое `.pub` в панели VPS
+5. на пк: `ssh vps-prod` (должен пустить по ключу)
+6. на vps: Helper  
+   `curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | bash -s -- -path`  
+   или скопируй папку на сервер
+7. на vps: `cd ~/helper` → при желании `nano config.json`
+8. на vps: `./helper -setup`
+9. на vps: UFW — `examples/ufw.md`
+10. на vps: `helper -ssh` → `sudo sshd -t && sudo systemctl reload ssh`
+11. на пк: снова `ssh vps-prod`
+12. на vps: `helper -status`
+
+Один ключ = один VPS. Passphrase каждый раз — ок. Реже спрашивать:  
+`Get-Service ssh-agent | Set-Service -StartupType Manual; Start-Service ssh-agent; ssh-add $env:USERPROFILE\.ssh\vps-prod`
 
 ## flags
 

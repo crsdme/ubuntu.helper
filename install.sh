@@ -6,6 +6,8 @@ INSTALL_DIR="${HELPER_DIR:-$HOME/helper}"
 HELPER_GITHUB="${HELPER_GITHUB:-crsdme/ubuntu.helper}"
 HELPER_REF="${HELPER_REF:-master}"
 HELPER_URL="${HELPER_URL:-}"
+# Set HELPER_UPDATE=1 to re-download from GitHub even if /srv/helper already exists
+HELPER_UPDATE="${HELPER_UPDATE:-0}"
 
 log()  { printf '==> %s\n' "$*"; }
 ok()   { printf '    OK  %s\n' "$*"; }
@@ -86,14 +88,20 @@ download_and_extract() {
 }
 
 ROOT=""
-if [[ -n "$self_dir" ]] && find_helper "$self_dir"; then
+url="$(resolve_url)"
+
+if [[ "$HELPER_UPDATE" == "1" || "$HELPER_UPDATE" == "true" || "$HELPER_UPDATE" == "yes" ]]; then
+  [[ -n "$url" ]] || die "HELPER_UPDATE=1 needs HELPER_GITHUB or HELPER_URL"
+  log "HELPER_UPDATE=1 — refresh from remote"
+  download_and_extract "$url"
+  ROOT="$INSTALL_DIR"
+elif [[ -n "$self_dir" ]] && find_helper "$self_dir"; then
   ROOT="$self_dir"
-  log "using local tree: $ROOT"
+  log "using local tree: $ROOT (set HELPER_UPDATE=1 to pull from GitHub)"
 elif find_helper "$INSTALL_DIR"; then
   ROOT="$INSTALL_DIR"
-  log "using existing: $ROOT"
+  log "using existing: $ROOT (set HELPER_UPDATE=1 to pull from GitHub)"
 else
-  url="$(resolve_url)"
   if [[ -z "$url" ]]; then
     cat >&2 <<'EOF'
 No local helper tree and no download URL.
@@ -104,6 +112,9 @@ No local helper tree and no download URL.
 
 Example:
   curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh | bash -s -- -path
+
+Update existing install:
+  HELPER_UPDATE=1 HELPER_REF=master HELPER_DIR=/srv/helper bash /srv/helper/install.sh -path
 EOF
     exit 1
   fi

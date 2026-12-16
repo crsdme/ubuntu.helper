@@ -115,20 +115,13 @@ helper -status
 
 ## update
 
-On VPS (keeps your `config.json`):
+`install.sh` inside `/srv/helper` uses the **local** tree unless you force a pull.
 
 ```bash
-HELPER_REF=master HELPER_DIR=/srv/helper bash /srv/helper/install.sh -path
+HELPER_UPDATE=1 HELPER_REF=master HELPER_DIR=/srv/helper bash /srv/helper/install.sh -path
 ```
 
-Or fresh download:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install.sh \
-  | HELPER_REF=master HELPER_DIR=/srv/helper bash -s -- -path
-```
-
-Push to GitHub first. Then `helper -setup` only if you changed modules/config.
+Keeps `config.json`. Push to GitHub first. Run `helper -setup` only if modules/config changed.
 
 ---
 

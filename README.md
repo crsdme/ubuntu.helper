@@ -1,48 +1,71 @@
 # Helper
 
-Ubuntu VPS toolkit (firewall/docker/swap/cron…). Приложения — сами в `/srv` или `~/`.
+Ubuntu VPS host toolkit. Apps live under `/srv` (or `$HOME`), not in this repo.
 
-Конфиг: **`/srv/helper/config.json`** (или `~/helper/config.json`).  
-`examples/config.json` — только образец. Правишь → снова `./helper -setup`.
+Config: **`/srv/helper/config.json`**. Edit → run `helper -setup` again.
 
 ## setup
 
-ПК = Windows. VPS = Ubuntu. Короткий план:
+PC = Windows PowerShell. VPS = Ubuntu.
 
-### 1. Создать ключ (ПК)
+Replace every `<…>` with your value:
+
+| placeholder | meaning |
+|-------------|---------|
+| `<YOUR_IP>` | VPS public IP |
+| `<WINDOWS_USER>` | Windows account name (`C:\Users\…`) |
+| `<VPS_USER>` | Linux login (e.g. `user`) |
+| `<SSH_HOST>` | alias in ssh config (e.g. `vps`) |
+
+### 1. SSH key (PC)
 
 ```powershell
-mkdir $env:USERPROFILE\.ssh -Force
-ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\ruins\ruins
+mkdir $env:USERPROFILE\.ssh\<SSH_HOST> -Force
+ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\<SSH_HOST>\<SSH_HOST>
 ```
 
-`%USERPROFILE%\.ssh\config` (см. `examples/ssh-config`):
+`%USERPROFILE%\.ssh\config`:
 
 ```
-Host ruins.ssh
-  HostName ТВОЙ_IP
+Host <SSH_HOST>
+  HostName <YOUR_IP>
   User root
-  IdentityFile C:\Users\User\.ssh\ruins\ruins
+  IdentityFile C:\Users\<WINDOWS_USER>\.ssh\<SSH_HOST>\<SSH_HOST>
   IdentitiesOnly yes
 ```
 
-Pubkey на VPS (под root один раз) или в панели хостинга.
+### 2. Push pubkey to root (PC → VPS)
 
-### 2. Создать пользователя и доступы (VPS, под root)
-
-См. `examples/create-user.md`:
-
-```bash
-adduser user && usermod -aG sudo user
-# pubkey → /home/user/.ssh/authorized_keys
-# chown -R user:user /home/user/.ssh
+```powershell
+type $env:USERPROFILE\.ssh\<SSH_HOST>\<SSH_HOST>.pub | ssh root@<YOUR_IP> "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
 ```
 
-На ПК в config смени: `User user`.
+```powershell
+ssh <SSH_HOST>
+```
 
-### 3. Скачать Helper + сразу PATH (VPS)
+Host key changed after rebuild: `ssh-keygen -R <YOUR_IP>`
 
-`-path` в конце = symlink `helper` в `~/.local/bin` и строка в `~/.bashrc`.
+### 3. Create `<VPS_USER>` + same key
+
+On VPS (as root):
+
+```bash
+adduser <VPS_USER>
+usermod -aG sudo <VPS_USER>
+```
+
+On PC (config still `User root`):
+
+```powershell
+type $env:USERPROFILE\.ssh\<SSH_HOST>\<SSH_HOST>.pub | ssh <SSH_HOST> "mkdir -p /home/<VPS_USER>/.ssh && cat >> /home/<VPS_USER>/.ssh/authorized_keys && chmod 700 /home/<VPS_USER>/.ssh && chmod 600 /home/<VPS_USER>/.ssh/authorized_keys && chown -R <VPS_USER>:<VPS_USER> /home/<VPS_USER>/.ssh"
+```
+
+In config set `User <VPS_USER>`, then `ssh <SSH_HOST>`.
+
+### 4. Install Helper + PATH
+
+On VPS as `<VPS_USER>`:
 
 ```bash
 sudo mkdir -p /srv/helper /srv/apps /srv/services
@@ -52,63 +75,60 @@ curl -fsSL https://raw.githubusercontent.com/crsdme/ubuntu.helper/master/install
   | HELPER_REF=master HELPER_DIR=/srv/helper bash -s -- -path
 ```
 
-Чтобы в **этом же** терминале заработало просто `helper` (без `./`):  
-`source ~/.bashrc` — подтянуть PATH.  
-Или закрой SSH и зайди снова — то же самое без `source`.
+New SSH session (or `source ~/.bashrc`) → use `helper`.
 
-Дальше везде: `helper …` (не обязательно `cd /srv/helper`).
-
-### 4. Config + SSH lock
+### 5. Config, UFW, SSH lock
 
 ```bash
-nano /srv/helper/config.json   # setup[], swap_gb, ssh_allow_users, cron_dir
-# UFW: examples/ufw.md
+nano /srv/helper/config.json
+```
 
-# когда ключ уже пускает:
+```json
+{
+  "setup": ["swap", "git", "update", "autoupdate", "fail2ban", "docker", "health", "cron"],
+  "swap_gb": 2,
+  "ssh_allow_users": "<VPS_USER>",
+  "cron_dir": "/srv/services/cron"
+}
+```
+
+```bash
+sudo ufw allow OpenSSH && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
+sudo ufw --force enable
+```
+
+Keep a second SSH session open:
+
+```bash
 helper -ssh
 sudo sshd -t && sudo systemctl reload ssh
 ```
 
-### 5. Зайти под user (ПК)
-
-```powershell
-ssh ruins.ssh
-```
-
-Host key changed после переустановки VPS: `ssh-keygen -R ТВОЙ_IP`
-
-### 6. Пакеты / swap / остальное — через `helper`
+### 6. Packages
 
 ```bash
-helper -setup          # сам: swap → update → docker → …
-# или по шагам:  helper -swap   потом   helper -setup
+helper -setup
 helper -status
 ```
-
-Потом: compose из `examples/`, cron, домены.
 
 ---
 
 ## flags
 
-| флаг | зачем |
-|------|--------|
-| `-setup` | модули из `config.json` |
-| `-ssh` | только вход по ключу |
-| `-git` | git |
+| flag | purpose |
+|------|---------|
+| `-setup` | modules from `config.json` |
+| `-ssh` | key-only SSH |
+| `-git` | install git |
 | `-docker` | Docker + compose |
-| `-compose` | только compose |
-| `-no-compose` | Docker без compose |
-| `-update` | apt upgrade сейчас |
+| `-update` | apt upgrade now |
 | `-autoupdate` | security auto-updates |
-| `-fail2ban` | бан SSH brute-force |
-| `-health` | диск/RAM/docker → status.txt |
+| `-fail2ban` | SSH brute-force ban |
+| `-health` | disk/RAM/docker every 15m |
 | `-swap` / `-swap=4` | `/swapfile` |
-| `-cron` | jobs + scripts |
-| `-path` / `-link` | helper в PATH |
-| `-status` | что стоит |
+| `-cron` | jobs under `cron_dir` |
+| `-path` | `helper` on PATH |
+| `-status` | installed state |
 | `-h` | help |
 
-## examples/
-
-`create-user.md`, `ufw.md`, `ssh-config`, `config.json`, `docker-compose.yml`, `cron/`, `secrets.md`, `jenkins.md`.
+More samples: `examples/`.

@@ -1,8 +1,8 @@
-# Windows: сохранить как %USERPROFILE%\.ssh\config
-# (C:\Users\ИМЯ\.ssh\config)
+# %USERPROFILE%\.ssh\config
+# Replace <YOUR_IP> <WINDOWS_USER> <VPS_USER> <SSH_HOST>
 
-Host vps-prod
-  HostName YOUR_IP
-  User ubuntu
-  IdentityFile C:\Users\User\.ssh\vps-prod
+Host <SSH_HOST>
+  HostName <YOUR_IP>
+  User <VPS_USER>
+  IdentityFile C:\Users\<WINDOWS_USER>\.ssh\<SSH_HOST>\<SSH_HOST>
   IdentitiesOnly yes

@@ -51,4 +51,4 @@ docker exec -u root -it jenkins bash -c 'apt-get update && apt-get install -y op
 
 ## Ещё проще на будущее
 
-Вообще без Jenkins: GitHub Actions → `appleboy/ssh-action` → те же команды на VPS. Jenkins тогда только если любишь его UI.
+Без Jenkins: GitHub Actions — см. `examples/github-actions.md` + `examples/deploy.yml` (те же стадии, что в Jenkinsfile).

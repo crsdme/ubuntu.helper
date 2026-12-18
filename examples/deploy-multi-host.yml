@@ -1,0 +1,53 @@
+# One CRM repo → many customer hostings (same code, different VPS + .env).
+# Copy to: .github/workflows/deploy.yml
+#
+# Setup once in GitHub:
+#   Settings → Environments → New environment: acme, beta, …
+#   In each environment add secrets (same names):
+#     SSH_HOST, SSH_USER, SSH_KEY
+#
+# On each customer VPS:
+#   /srv/apps/crm = git clone of this repo
+#   .env = that customer's secrets (chmod 600)
+#
+# Actions → Deploy → Run workflow → choose customer.
+
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      customer:
+        description: Customer hosting (GitHub Environment name)
+        required: true
+        type: choice
+        options:
+          - acme
+          - beta
+          # add environment names here
+      ref:
+        description: Git ref (branch/tag)
+        required: false
+        default: main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.customer }}
+    steps:
+      - name: Deploy CRM to ${{ inputs.customer }}
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -euo pipefail
+            REF="${{ inputs.ref }}"
+            cd /srv/apps/crm
+            git fetch origin
+            git checkout "$REF"
+            git pull origin "$REF"
+            docker compose stop || true
+            BUILDKIT_MAX_PARALLELISM=1 docker compose build
+            docker compose up -d --no-build

@@ -162,4 +162,5 @@ helper cron              # scripts + cron_dir + timer
 
 Your scripts/jobs are never overwritten; `tick.sh` refreshes on `helper cron`.
 
-More samples: `examples/`.
+Deploy: `examples/github-actions.md` (`deploy.yml`, multi-host CRM: `deploy-multi-host.yml`).  
+Postgres user/DB per app: `examples/postgres.md`. More: `examples/`.

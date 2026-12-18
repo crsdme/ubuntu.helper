@@ -1,0 +1,69 @@
+# Copy into your app repo as:
+#   .github/workflows/deploy.yml
+#
+# Same idea as examples/Jenkinsfile: CI only triggers; docker compose
+# runs on the VPS over SSH (no docker.sock in CI).
+#
+# GitHub → Settings → Secrets and variables → Actions:
+#   SSH_HOST   VPS IP or hostname
+#   SSH_USER   Linux user (e.g. user)
+#   SSH_KEY    private key (full PEM) whose pubkey is in authorized_keys
+#
+# On VPS once:
+#   /srv/apps/myapp  = git clone of this repo + compose + .env (chmod 600)
+#   user in group docker (helper docker + re-login)
+
+name: Deploy
+
+on:
+  workflow_dispatch: # Actions → Deploy → Run workflow
+  # push:
+  #   branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /srv/apps/myapp
+            git pull
+
+      - name: Stop
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /srv/apps/myapp
+            docker compose stop || true
+
+      - name: Build
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /srv/apps/myapp
+            BUILDKIT_MAX_PARALLELISM=1 docker compose build
+
+      - name: Up
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /srv/apps/myapp
+            docker compose up -d --no-build

@@ -12,8 +12,8 @@ pipeline {
   agent any
 
   environment {
-    DEPLOY_HOST = 'ubuntu@host.docker.internal'
-    APP_DIR     = '~/apps/myapp'
+    DEPLOY_HOST = 'user@host.docker.internal'
+    APP_DIR     = '/srv/apps/myapp'
   }
 
   stages {

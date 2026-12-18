@@ -1,0 +1,57 @@
+# One repo → many apps under /srv/apps/<name>
+# Copy to: .github/workflows/deploy.yml
+#
+# Layout on VPS (example):
+#   /srv/apps/api/docker-compose.yml     ← clone or sync of apps/api
+#   /srv/apps/web/docker-compose.yml
+#   …
+#
+# In this git repo (example):
+#   apps/api/
+#   apps/web/
+#   apps/worker/
+#
+# Secrets: SSH_HOST, SSH_USER, SSH_KEY (same as examples/deploy.yml)
+
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App directory name under apps/ and /srv/apps/
+        required: true
+        type: choice
+        options:
+          - api
+          - web
+          - worker
+          # add your apps here
+      ref:
+        description: Git ref to deploy (branch/tag)
+        required: false
+        default: main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy ${{ inputs.app }}
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -euo pipefail
+            APP="${{ inputs.app }}"
+            REF="${{ inputs.ref }}"
+            ROOT="/srv/apps/${APP}"
+            test -d "$ROOT" || { echo "missing $ROOT"; exit 1; }
+            cd "$ROOT"
+            git fetch origin
+            git checkout "$REF"
+            git pull origin "$REF"
+            docker compose stop || true
+            BUILDKIT_MAX_PARALLELISM=1 docker compose build
+            docker compose up -d --no-build
